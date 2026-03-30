@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的私人导航</title>
+    <style>
+        :root {
+            --primary-color: #6366f1;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg-color); color: #1e293b; padding-bottom: 50px; }
+
+        header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white; padding: 40px 20px; text-align: center; margin-bottom: 30px;
+        }
+
+        .container { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+
+        /* 控制面板样式 */
+        .admin-panel {
+            background: var(--card-bg); padding: 20px; border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 30px;
+        }
+        .input-group { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        input, select { 
+            padding: 8px 12px; border: 1px solid #ddd; border-radius: 6px; flex: 1; min-width: 150px;
+        }
+        button {
+            padding: 8px 16px; border: none; border-radius: 6px; 
+            background: var(--primary-color); color: white; cursor: pointer; transition: 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        button.delete-btn { background: #ef4444; padding: 2px 8px; font-size: 12px; margin-left: 5px; opacity: 0; transition: 0.3s; }
+        
+        /* 书签展示样式 */
+        .category { margin-bottom: 40px; }
+        .category-header { 
+            display: flex; justify-content: space-between; align-items: center;
+            border-left: 5px solid var(--primary-color); padding-left: 15px; margin-bottom: 20px;
+        }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 15px; }
+        .bookmark {
+            background: white; padding: 15px; border-radius: 10px;
+            text-decoration: none; color: #334155; text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: block; position: relative;
+        }
+        .bookmark:hover { transform: translateY(-3px); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); }
+        .bookmark:hover .delete-btn { opacity: 1; }
+
+        .empty-tip { color: #94a3b8; text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>我的私人导航</h1>
+    <p>个性化你的专属上网入口</p>
+</header>
+
+<div class="container">
+    <div class="admin-panel">
+        <h3>🔧 管理中心</h3>
+        <div class="input-group">
+            <input type="text" id="newCategory" placeholder="新建分组名称 (如: 社交)">
+            <button onclick="addCategory()">创建分组</button>
+        </div>
+        <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
+        <div class="input-group">
+            <select id="categorySelect"><option value="">选择分组</option></select>
+            <input type="text" id="siteName" placeholder="网址名称 (如: 百度)">
+            <input type="url" id="siteUrl" placeholder="网址链接 (http://...)">
+            <button onclick="addBookmark()" style="background: #10b981;">添加书签</button>
+        </div>
+    </div>
+
+    <div id="displayArea"></div>
+</div>
+
+<script>
+    // 初始化数据（从本地存储读取）
+    let myData = JSON.parse(localStorage.getItem('myNavigation')) || {
+        categories: ["默认分组"],
+        bookmarks: []
+    };
+
+    // 保存数据到本地
+    function saveData() {
+        localStorage.setItem('myNavigation', JSON.stringify(myData));
+        render();
+    }
+
+    // 添加分组
+    function addCategory() {
+        const name = document.getElementById('newCategory').value.trim();
+        if (name && !myData.categories.includes(name)) {
+            myData.categories.push(name);
+            document.getElementById('newCategory').value = '';
+            saveData();
+        }
+    }
+
+    // 删除分组
+    function deleteCategory(catName) {
+        if(confirm(`确定删除分组 "${catName}" 及其下的所有网址吗？`)) {
+            myData.categories = myData.categories.filter(c => c !== catName);
+            myData.bookmarks = myData.bookmarks.filter(b => b.category !== catName);
+            saveData();
+        }
+    }
+
+    // 添加书签
+    function addBookmark() {
+        const cat = document.getElementById('categorySelect').value;
+        const name = document.getElementById('siteName').value.trim();
+        let url = document.getElementById('siteUrl').value.trim();
+
+        if (!cat || !name || !url) return alert("请填写完整信息！");
+        if (!url.startsWith('http')) url = 'https://' + url;
+
+        myData.bookmarks.push({ category: cat, name: name, url: url, id: Date.now() });
+        document.getElementById('siteName').value = '';
+        document.getElementById('siteUrl').value = '';
+        saveData();
+    }
+
+    // 删除书签
+    function deleteBookmark(id) {
+        myData.bookmarks = myData.bookmarks.filter(b => b.id !== id);
+        saveData();
+    }
+
+    // 渲染页面内容
+    function render() {
+        const displayArea = document.getElementById('displayArea');
+        const select = document.getElementById('categorySelect');
+        
+        // 更新下拉框
+        select.innerHTML = '<option value="">选择分组</option>' + 
+            myData.categories.map(c => `<option value="${c}">${c}</option>`).join('');
+
+        // 更新内容区
+        if (myData.categories.length === 0) {
+            displayArea.innerHTML = '<div class="empty-tip">还没有内容，请从上方管理中心开始添加</div>';
+            return;
+        }
+
+        displayArea.innerHTML = myData.categories.map(cat => `
+            <section class="category">
+                <div class="category-header">
+                    <h2>${cat}</h2>
+                    <button class="delete-btn" style="opacity:1" onclick="deleteCategory('${cat}')">删除组</button>
+                </div>
+                <div class="grid">
+                    ${myData.bookmarks.filter(b => b.category === cat).map(b => `
+                        <div class="bookmark-wrap">
+                            <a href="${b.url}" target="_blank" class="bookmark">
+                                <strong>${b.name}</strong>
+                                <button class="delete-btn" onclick="event.preventDefault(); deleteBookmark(${b.id})">删除</button>
+                            </a>
+                        </div>
+                    `).join('')}
+                </div>
+            </section>
+        `).join('');
+    }
+
+    // 页面加载后立即渲染
+    render();
+</script>
+
+</body>
+</html>
